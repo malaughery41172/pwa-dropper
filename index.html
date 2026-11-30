@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PWA Dropper</title>
+<style>
+:root {
+  --bg: #0f0f0f;
+  --card: #1a1a2e;
+  --accent: #00d4aa;
+  --accent2: #7c3aed;
+  --text: #e0e0e0;
+  --muted: #888;
+  --border: #2a2a3e;
+  --danger: #ef4444;
+  --success: #22c55e;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+.header {
+  background: linear-gradient(135deg, var(--card) 0%, #16213e 100%);
+  border-bottom: 1px solid var(--border);
+  padding: 24px 32px;
+  display: flex; align-items: center; gap: 16px;
+}
+.header svg { width: 36px; height: 36px; }
+.header h1 { font-size: 1.5rem; font-weight: 700; }
+.header h1 span { color: var(--accent); }
+
+.container { max-width: 800px; margin: 0 auto; padding: 32px 24px; }
+
+.drop-zone {
+  border: 2px dashed var(--border);
+  border-radius: 16px;
+  padding: 64px 32px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s;
+  background: var(--card);
+  position: relative;
+}
+.drop-zone:hover, .drop-zone.drag-over {
+  border-color: var(--accent);
+  background: rgba(0, 212, 170, 0.05);
+  box-shadow: 0 0 40px rgba(0, 212, 170, 0.1);
+}
+.drop-zone svg { width: 64px; height: 64px; margin-bottom: 16px; color: var(--muted); }
+.drop-zone.drag-over svg { color: var(--accent); }
+.drop-zone h2 { font-size: 1.25rem; margin-bottom: 8px; }
+.drop-zone p { color: var(--muted); font-size: 0.9rem; }
+.drop-zone input { display: none; }
+
+.config-section {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  margin-top: 24px;
+  display: none;
+}
+.config-section.visible { display: block; }
+.config-section h3 { font-size: 1.1rem; margin-bottom: 16px; color: var(--accent); }
+
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-group.full { grid-column: 1 / -1; }
+.form-group label { font-size: 0.85rem; color: var(--muted); font-weight: 500; }
+.form-group input, .form-group select, .form-group textarea {
+  background: var(--bg); border: 1px solid var(--border); color: var(--text);
+  padding: 10px 14px; border-radius: 8px; font-size: 0.95rem; font-family: inherit;
+}
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+  outline: none; border-color: var(--accent);
+}
+.form-group textarea { resize: vertical; min-height: 60px; }
+
+.color-row { display: flex; gap: 12px; align-items: center; }
+.color-row input[type="color"] { width: 48px; height: 36px; border: none; cursor: pointer; background: none; }
+.color-row input[type="text"] { flex: 1; }
+
+.file-preview {
+  background: rgba(0, 212, 170, 0.08);
+  border: 1px solid rgba(0, 212, 170, 0.2);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  display: flex; align-items: center; gap: 12px;
+}
+.file-preview .icon { font-size: 1.5rem; }
+.file-preview .info { flex: 1; }
+.file-preview .name { font-weight: 600; }
+.file-preview .size { font-size: 0.8rem; color: var(--muted); }
+.file-preview .remove {
+  background: none; border: none; color: var(--danger); cursor: pointer;
+  font-size: 1.2rem; padding: 4px 8px; border-radius: 4px;
+}
+.file-preview .remove:hover { background: rgba(239, 68, 68, 0.1); }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 12px 28px; border-radius: 10px; border: none;
+  font-size: 1rem; font-weight: 600; cursor: pointer;
+  transition: all 0.2s; font-family: inherit;
+}
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff;
+}
+.btn-primary:hover { opacity: 0.9; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0, 212, 170, 0.3); }
+.btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+.btn-secondary { background: var(--border); color: var(--text); }
+.btn-secondary:hover { background: #3a3a4e; }
+.actions { display: flex; gap: 12px; margin-top: 24px; justify-content: flex-end; }
+
+.progress-section {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  margin-top: 24px;
+  display: none;
+}
+.progress-section.visible { display: block; }
+.progress-bar { background: var(--bg); border-radius: 8px; height: 8px; overflow: hidden; margin: 12px 0; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 8px; transition: width 0.5s; width: 0%; }
+.progress-log {
+  background: var(--bg); border-radius: 8px; padding: 12px 16px;
+  font-family: 'Cascadia Code', 'Fira Code', monospace; font-size: 0.8rem;
+  max-height: 200px; overflow-y: auto; color: var(--muted); margin-top: 12px;
+  line-height: 1.6;
+}
+.progress-log .step { color: var(--accent); }
+.progress-log .error { color: var(--danger); }
+.progress-log .success { color: var(--success); }
+
+.result-section {
+  background: var(--card);
+  border: 1px solid var(--success);
+  border-radius: 12px;
+  padding: 24px;
+  margin-top: 24px;
+  display: none;
+  text-align: center;
+}
+.result-section.visible { display: block; }
+.result-section h3 { color: var(--success); font-size: 1.3rem; margin-bottom: 8px; }
+.result-section .url-box {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+  padding: 14px 18px; margin: 16px 0; display: flex; align-items: center; gap: 12px;
+  font-family: 'Cascadia Code', monospace; font-size: 0.9rem; word-break: break-all;
+}
+.result-section .url-box a { color: var(--accent); text-decoration: none; flex: 1; text-align: left; }
+.result-section .url-box a:hover { text-decoration: underline; }
+.copy-btn {
+  background: var(--accent); color: #000; border: none; padding: 6px 14px;
+  border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.8rem; white-space: nowrap;
+}
+.qr-container { margin: 20px auto; }
+.qr-container canvas { border-radius: 12px; }
+.share-buttons { display: flex; gap: 12px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+.share-btn {
+  padding: 8px 18px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); cursor: pointer; font-size: 0.85rem;
+  font-family: inherit; transition: all 0.2s;
+}
+.share-btn:hover { border-color: var(--accent); background: rgba(0, 212, 170, 0.05); }
+
+.token-section {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 24px;
+}
+.token-section h3 { font-size: 1.1rem; margin-bottom: 8px; }
+.token-section p { font-size: 0.85rem; color: var(--muted); margin-bottom: 12px; line-height: 1.5; }
+.token-row { display: flex; gap: 8px; }
+.token-row input { flex: 1; }
+.token-status { font-size: 0.8rem; margin-top: 8px; }
+.token-status.ok { color: var(--success); }
+.token-status.err { color: var(--danger); }
+
+.icon-preview-grid { display: flex; gap: 16px; margin-top: 12px; flex-wrap: wrap; }
+.icon-preview-grid div { text-align: center; }
+.icon-preview-grid img { border-radius: 12px; border: 1px solid var(--border); }
+.icon-preview-grid span { display: block; font-size: 0.7rem; color: var(--muted); margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <svg viewBox="0 0 36 36" fill="none"><rect x="2" y="2" width="32" height="32" rx="8" stroke="currentColor" stroke-width="2" fill="rgba(0,212,170,0.1)"/><path d="M18 10v10m0 0l-4-4m4 4l4-4" stroke="#00d4aa" stroke-width="2" stroke-linecap="round"/><path d="M10 26h16" stroke="#00d4aa" stroke-width="2" stroke-linecap="round"/></svg>
+  <h1>PWA <span>Dropper</span></h1>
+</div>
+
+<div class="container">
+  <!-- GitHub Token -->
+  <div class="token-section">
+    <h3>🔑 GitHub Token</h3>
+    <p>
+      Need a <a href="https://github.com/settings/tokens/new?scopes=repo,workflow&description=PWA+Dropper" target="_blank" style="color:var(--accent)">Personal Access Token</a> with <code>repo</code> scope.
+      Your token stays in your browser only (localStorage) and is never sent anywhere except GitHub's API.
+    </p>
+    <div class="token-row">
+      <input type="password" id="ghToken" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" />
+      <button class="btn btn-secondary" onclick="saveToken()">Save</button>
+    </div>
+    <div class="token-status" id="tokenStatus"></div>
+  </div>
+
+  <!-- Drop Zone -->
+  <div class="drop-zone" id="dropZone">
+    <svg viewBox="0 0 64 64" fill="none"><rect x="8" y="8" width="48" height="48" rx="12" stroke="currentColor" stroke-width="2"/><path d="M32 20v18m0 0l-6-6m6 6l6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <h2>Drop your HTML app here</h2>
+    <p>or click to browse — single .html file</p>
+    <input type="file" id="fileInput" accept=".html,.htm" />
+  </div>
+
+  <!-- Config -->
+  <div class="config-section" id="configSection">
+    <div class="file-preview" id="filePreview"></div>
+    <h3>⚙️ PWA Configuration</h3>
+    <div class="form-row">
+      <div class="form-group">
+        <label>App Name</label>
+        <input type="text" id="appName" placeholder="My Cool App" />
+      </div>
+      <div class="form-group">
+        <label>Short Name (home screen)</label>
+        <input type="text" id="shortName" placeholder="CoolApp" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group full">
+        <label>Description</label>
+        <textarea id="appDesc" placeholder="A brief description of your app"></textarea>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Theme Color</label>
+        <div class="color-row">
+          <input type="color" id="themeColor" value="#0f0f0f" />
+          <input type="text" id="themeColorText" value="#0f0f0f" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Background Color</label>
+        <div class="color-row">
+          <input type="color" id="bgColor" value="#0f0f0f" />
+          <input type="text" id="bgColorText" value="#0f0f0f" />
+        </div>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Display Mode</label>
+        <select id="displayMode">
+          <option value="standalone" selected>Standalone (recommended)</option>
+          <option value="fullscreen">Fullscreen</option>
+          <option value="minimal-ui">Minimal UI</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Orientation</label>
+        <select id="orientation">
+          <option value="any" selected>Any</option>
+          <option value="portrait">Portrait</option>
+          <option value="landscape">Landscape</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>GitHub Repo Name</label>
+        <input type="text" id="repoName" placeholder="my-cool-app" />
+      </div>
+      <div class="form-group">
+        <label>Visibility</label>
+        <select id="repoVisibility">
+          <option value="public" selected>Public (required for free GitHub Pages)</option>
+          <option value="private">Private (needs GitHub Pro for Pages)</option>
+        </select>
+      </div>
+    </div>
+
+    <details style="margin-top:16px">
+      <summary style="cursor:pointer;color:var(--muted);font-size:0.9rem">🎨 Custom Icon (optional)</summary>
+      <div style="margin-top:12px">
+        <p style="font-size:0.85rem;color:var(--muted);margin-bottom:8px">Upload a square PNG/SVG (512×512+ recommended). If skipped, a letter icon is auto-generated.</p>
+        <input type="file" id="iconInput" accept="image/png,image/svg+xml" style="display:block;margin-bottom:8px" />
+        <div class="icon-preview-grid" id="iconPreview"></div>
+      </div>
+    </details>
+
+    <div class="actions">
+      <button class="btn btn-secondary" onclick="resetAll()">Cancel</button>
+      <button class="btn btn-primary" id="deployBtn" onclick="deploy()">
+        🚀 Convert &amp; Deploy
+      </button>
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-section" id="progressSection">
+    <h3>🚀 Deploying...</h3>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-log" id="progressLog"></div>
+  </div>
+
+  <!-- Result -->
+  <div class="result-section" id="resultSection">
+    <h3>✅ Your PWA is Live!</h3>
+    <p style="color:var(--muted);margin-bottom:4px">Share this link — anyone can install it on their phone</p>
+    <div class="url-box">
+      <a id="resultUrl" href="#" target="_blank"></a>
+      <button class="copy-btn" onclick="copyUrl()">Copy</button>
+    </div>
+    <div class="qr-container"><canvas id="qrCanvas"></canvas></div>
+    <p style="font-size:0.8rem;color:var(--muted);margin:12px 0">Scan QR or share the link. On mobile: tap <b>Add to Home Screen</b> in the browser menu.</p>
+    <div class="share-buttons">
+      <button class="share-btn" onclick="shareVia('sms')">📱 Text</button>
+      <button class="share-btn" onclick="shareVia('email')">📧 Email</button>
+      <button class="share-btn" onclick="shareVia('whatsapp')">💬 WhatsApp</button>
+      <button class="share-btn" onclick="shareVia('native')">📤 Share</button>
+    </div>
+    <div class="actions" style="justify-content:center;margin-top:20px">
+      <button class="btn btn-secondary" onclick="resetAll()">Deploy Another</button>
+    </div>
+  </div>
+</div>
+
+<!-- QR Code library -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+
+<script>
+// ---- State ----
+let droppedFile = null;
+let customIcon = null;
+
+// ---- Token ----
+const tokenInput = document.getElementById('ghToken');
+tokenInput.value = localStorage.getItem('pwa_dropper_gh_token') || '';
+
+async function saveToken() {
+  const token = tokenInput.value.trim();
+  if (!token) return;
+  const status = document.getElementById('tokenStatus');
+  try {
+    const r = await fetch('https://api.github.com/user', { headers: { Authorization: `token ${token}` } });
+    if (!r.ok) throw new Error('Invalid token');
+    const user = await r.json();
+    localStorage.setItem('pwa_dropper_gh_token', token);
+    status.textContent = `✓ Authenticated as ${user.login}`;
+    status.className = 'token-status ok';
+  } catch (e) {
+    status.textContent = `✗ ${e.message}`;
+    status.className = 'token-status err';
+  }
+}
+
+function getToken() {
+  const t = localStorage.getItem('pwa_dropper_gh_token');
+  if (!t) throw new Error('Set your GitHub token first');
+  return t;
+}
+
+// ---- Drop Zone ----
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f && (f.name.endsWith('.html') || f.name.endsWith('.htm'))) handleFile(f);
+});
+fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+
+document.getElementById('iconInput').addEventListener('change', e => {
+  if (e.target.files[0]) {
+    customIcon = e.target.files[0];
+    showIconPreview(customIcon);
+  }
+});
+
+function handleFile(f) {
+  droppedFile = f;
+  const name = f.name.replace(/\.(html|htm)$/i, '').replace(/[^a-zA-Z0-9]+/g, ' ').trim();
+  document.getElementById('appName').value = name.charAt(0).toUpperCase() + name.slice(1);
+  document.getElementById('shortName').value = name.substring(0, 12);
+  document.getElementById('repoName').value = name.toLowerCase().replace(/\s+/g, '-');
+  document.getElementById('filePreview').innerHTML = `
+    <div class="icon">📄</div>
+    <div class="info"><div class="name">${f.name}</div><div class="size">${(f.size/1024).toFixed(1)} KB</div></div>
+    <button class="remove" onclick="removeFile()">✕</button>
+  `;
+  document.getElementById('configSection').classList.add('visible');
+  dropZone.style.display = 'none';
+}
+
+function removeFile() {
+  droppedFile = null;
+  document.getElementById('configSection').classList.remove('visible');
+  dropZone.style.display = '';
+}
+
+// ---- Color sync ----
+['theme', 'bg'].forEach(prefix => {
+  const picker = document.getElementById(prefix + 'Color');
+  const text = document.getElementById(prefix + 'ColorText');
+  picker.addEventListener('input', () => text.value = picker.value);
+  text.addEventListener('input', () => { if (/^#[0-9a-f]{6}$/i.test(text.value)) picker.value = text.value; });
+});
+
+// ---- Icon generation ----
+function generateIcon(letter, size, themeColor) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size; canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  // Background
+  const r = size * 0.18;
+  ctx.fillStyle = themeColor;
+  ctx.beginPath();
+  ctx.moveTo(r, 0); ctx.lineTo(size - r, 0); ctx.quadraticCurveTo(size, 0, size, r);
+  ctx.lineTo(size, size - r); ctx.quadraticCurveTo(size, size, size - r, size);
+  ctx.lineTo(r, size); ctx.quadraticCurveTo(0, size, 0, size - r);
+  ctx.lineTo(0, r); ctx.quadraticCurveTo(0, 0, r, 0);
+  ctx.fill();
+  // Letter
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `bold ${size * 0.5}px 'Segoe UI', system-ui, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(letter.toUpperCase(), size / 2, size / 2 + size * 0.03);
+  return canvas;
+}
+
+async function getIconBlobs(themeColor) {
+  const sizes = [72, 96, 128, 144, 152, 192, 384, 512];
+  if (customIcon) {
+    const img = await createImageBitmap(customIcon);
+    return Promise.all(sizes.map(s => {
+      const c = document.createElement('canvas'); c.width = s; c.height = s;
+      c.getContext('2d').drawImage(img, 0, 0, s, s);
+      return new Promise(r => c.toBlob(b => r({ size: s, blob: b }), 'image/png'));
+    }));
+  }
+  const letter = (document.getElementById('shortName').value || 'A')[0];
+  return Promise.all(sizes.map(s => {
+    const c = generateIcon(letter, s, themeColor);
+    return new Promise(r => c.toBlob(b => r({ size: s, blob: b }), 'image/png'));
+  }));
+}
+
+function showIconPreview(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('iconPreview').innerHTML = `<div><img src="${e.target.result}" width="64" height="64"/><span>Custom icon</span></div>`;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ---- Deploy ----
+async function deploy() {
+  const token = getToken();
+  const appName = document.getElementById('appName').value.trim() || 'My App';
+  const shortName = document.getElementById('shortName').value.trim() || appName.substring(0, 12);
+  const desc = document.getElementById('appDesc').value.trim() || appName;
+  const themeColor = document.getElementById('themeColorText').value || '#0f0f0f';
+  const bgColor = document.getElementById('bgColorText').value || '#0f0f0f';
+  const displayMode = document.getElementById('displayMode').value;
+  const orientation = document.getElementById('orientation').value;
+  const repoName = document.getElementById('repoName').value.trim().replace(/[^a-z0-9-]/gi, '-') || 'my-app';
+  const visibility = document.getElementById('repoVisibility').value;
+
+  const btn = document.getElementById('deployBtn');
+  btn.disabled = true;
+  document.getElementById('configSection').classList.remove('visible');
+  const prog = document.getElementById('progressSection');
+  prog.classList.add('visible');
+  const log = document.getElementById('progressLog');
+  const fill = document.getElementById('progressFill');
+  log.innerHTML = '';
+
+  const addLog = (msg, cls = '') => {
+    log.innerHTML += `<div class="${cls}">${msg}</div>`;
+    log.scrollTop = log.scrollHeight;
+  };
+  const setProgress = pct => fill.style.width = pct + '%';
+
+  try {
+    // 1. Read HTML
+    addLog('📖 Reading HTML file...', 'step');
+    setProgress(5);
+    const htmlContent = await droppedFile.text();
+
+    // 2. Generate icons
+    addLog('🎨 Generating app icons (8 sizes)...', 'step');
+    setProgress(15);
+    const icons = await getIconBlobs(themeColor);
+
+    // 3. Build PWA files
+    addLog('🔧 Building PWA manifest & service worker...', 'step');
+    setProgress(25);
+
+    // Inject PWA tags into the HTML
+    const pwaHead = `
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="${themeColor}">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="${shortName}">
+    <link rel="apple-touch-icon" href="icons/icon-192x192.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">`;
+
+    let finalHtml = htmlContent;
+    // Inject before </head> or at the top
+    if (finalHtml.includes('</head>')) {
+      finalHtml = finalHtml.replace('</head>', pwaHead + '\n</head>');
+    } else if (finalHtml.includes('<head>')) {
+      finalHtml = finalHtml.replace('<head>', '<head>' + pwaHead);
+    } else {
+      finalHtml = pwaHead + '\n' + finalHtml;
+    }
+
+    // Add SW registration before </body>
+    const swReg = `
+    <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').then(r => console.log('SW registered:', r.scope));
+      });
+    }
+    <\/script>`;
+    if (finalHtml.includes('</body>')) {
+      finalHtml = finalHtml.replace('</body>', swReg + '\n</body>');
+    } else {
+      finalHtml += swReg;
+    }
+
+    const manifest = JSON.stringify({
+      name: appName,
+      short_name: shortName,
+      description: desc,
+      start_url: '.',
+      scope: '.',
+      display: displayMode,
+      orientation: orientation,
+      theme_color: themeColor,
+      background_color: bgColor,
+      icons: icons.map(i => ({
+        src: `icons/icon-${i.size}x${i.size}.png`,
+        sizes: `${i.size}x${i.size}`,
+        type: 'image/png',
+        purpose: 'any maskable'
+      }))
+    }, null, 2);
+
+    const sw = `const CACHE_NAME = '${repoName}-v1';
+const ASSETS = ['./', './index.html', './manifest.json', ${icons.map(i => `'./icons/icon-${i.size}x${i.size}.png'`).join(', ')}];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(keys => Promise.all(
+    keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
+  )).then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', e => {
+  e.respondWith(
+    caches.match(e.request).then(r => r || fetch(e.request).then(resp => {
+      if (resp.status === 200) {
+        const clone = resp.clone();
+        caches.open(CACHE_NAME).then(c => c.put(e.request, clone));
+      }
+      return resp;
+    }))
+  );
+});`;
+
+    // 4. Create GitHub repo
+    addLog('📦 Creating GitHub repository...', 'step');
+    setProgress(35);
+
+    const headers = { Authorization: `token ${token}`, 'Content-Type': 'application/json' };
+    
+    // Check if repo exists
+    const userResp = await fetch('https://api.github.com/user', { headers });
+    const user = await userResp.json();
+    const owner = user.login;
+
+    let repoExists = false;
+    const checkRepo = await fetch(`https://api.github.com/repos/${owner}/${repoName}`, { headers });
+    if (checkRepo.ok) {
+      repoExists = true;
+      addLog(`  Repo ${owner}/${repoName} already exists, updating...`);
+    } else {
+      const createResp = await fetch('https://api.github.com/user/repos', {
+        method: 'POST', headers,
+        body: JSON.stringify({
+          name: repoName,
+          description: `${appName} — PWA`,
+          private: visibility === 'private',
+          auto_init: true,
+          has_pages: true
+        })
+      });
+      if (!createResp.ok) {
+        const err = await createResp.json();
+        throw new Error(`Failed to create repo: ${err.message}`);
+      }
+      addLog(`  Created ${owner}/${repoName} ✓`, 'success');
+    }
+
+    // 5. Push files via GitHub API (Contents API)
+    addLog('📤 Uploading PWA files...', 'step');
+    setProgress(50);
+
+    // Helper: get current file SHA (for updates)
+    async function getFileSha(path) {
+      const r = await fetch(`https://api.github.com/repos/${owner}/${repoName}/contents/${path}`, { headers });
+      if (r.ok) { const j = await r.json(); return j.sha; }
+      return null;
+    }
+
+    async function uploadFile(path, content, isBinary = false) {
+      const sha = await getFileSha(path);
+      const body = {
+        message: sha ? `Update ${path}` : `Add ${path}`,
+        content: isBinary ? content : btoa(unescape(encodeURIComponent(content)))
+      };
+      if (sha) body.sha = sha;
+      const r = await fetch(`https://api.github.com/repos/${owner}/${repoName}/contents/${path}`, {
+        method: 'PUT', headers, body: JSON.stringify(body)
+      });
+      if (!r.ok) {
+        const e = await r.json();
+        throw new Error(`Failed to upload ${path}: ${e.message}`);
+      }
+    }
+
+    // Upload HTML
+    addLog('  Uploading index.html...'); setProgress(55);
+    await uploadFile('index.html', finalHtml);
+
+    // Upload manifest
+    addLog('  Uploading manifest.json...'); setProgress(60);
+    await uploadFile('manifest.json', manifest);
+
+    // Upload service worker
+    addLog('  Uploading sw.js...'); setProgress(65);
+    await uploadFile('sw.js', sw);
+
+    // Upload icons
+    for (let i = 0; i < icons.length; i++) {
+      const icon = icons[i];
+      addLog(`  Uploading icon ${icon.size}x${icon.size}...`);
+      setProgress(65 + (i / icons.length) * 20);
+      const reader = new FileReader();
+      const b64 = await new Promise(resolve => {
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.readAsDataURL(icon.blob);
+      });
+      await uploadFile(`icons/icon-${icon.size}x${icon.size}.png`, b64, true);
+    }
+
+    // 6. Enable GitHub Pages
+    addLog('🌐 Enabling GitHub Pages...', 'step');
+    setProgress(90);
+
+    // Try to enable Pages on main branch
+    let pagesUrl = `https://${owner}.github.io/${repoName}/`;
+    try {
+      await fetch(`https://api.github.com/repos/${owner}/${repoName}/pages`, {
+        method: 'POST', headers,
+        body: JSON.stringify({ build_type: 'legacy', source: { branch: 'main', path: '/' } })
+      });
+      addLog('  GitHub Pages enabled ✓', 'success');
+    } catch (e) {
+      // Pages might already be enabled
+      addLog('  Pages may already be enabled, continuing...');
+    }
+
+    // Also try master branch if main fails
+    const pagesCheck = await fetch(`https://api.github.com/repos/${owner}/${repoName}/pages`, { headers });
+    if (!pagesCheck.ok) {
+      await fetch(`https://api.github.com/repos/${owner}/${repoName}/pages`, {
+        method: 'POST', headers,
+        body: JSON.stringify({ build_type: 'legacy', source: { branch: 'master', path: '/' } })
+      });
+    }
+
+    setProgress(100);
+    addLog('✅ Deployment complete!', 'success');
+
+    // Show result
+    setTimeout(() => {
+      prog.classList.remove('visible');
+      const result = document.getElementById('resultSection');
+      result.classList.add('visible');
+      const urlEl = document.getElementById('resultUrl');
+      urlEl.href = pagesUrl;
+      urlEl.textContent = pagesUrl;
+
+      // Generate QR code
+      if (typeof QRCode !== 'undefined') {
+        QRCode.toCanvas(document.getElementById('qrCanvas'), pagesUrl, {
+          width: 200, margin: 2,
+          color: { dark: '#00d4aa', light: '#1a1a2e' }
+        });
+      }
+    }, 1000);
+
+  } catch (err) {
+    addLog(`❌ Error: ${err.message}`, 'error');
+    btn.disabled = false;
+    document.getElementById('configSection').classList.add('visible');
+  }
+}
+
+function copyUrl() {
+  const url = document.getElementById('resultUrl').textContent;
+  navigator.clipboard.writeText(url);
+  document.querySelector('.copy-btn').textContent = 'Copied!';
+  setTimeout(() => document.querySelector('.copy-btn').textContent = 'Copy', 2000);
+}
+
+function shareVia(method) {
+  const url = document.getElementById('resultUrl').textContent;
+  const text = `Check out my app: ${url}`;
+  switch (method) {
+    case 'sms': window.open(`sms:?body=${encodeURIComponent(text)}`); break;
+    case 'email': window.open(`mailto:?subject=${encodeURIComponent('Check out my app')}&body=${encodeURIComponent(text)}`); break;
+    case 'whatsapp': window.open(`https://wa.me/?text=${encodeURIComponent(text)}`); break;
+    case 'native':
+      if (navigator.share) navigator.share({ title: 'My App', text, url });
+      else copyUrl();
+      break;
+  }
+}
+
+function resetAll() {
+  droppedFile = null; customIcon = null;
+  document.getElementById('configSection').classList.remove('visible');
+  document.getElementById('progressSection').classList.remove('visible');
+  document.getElementById('resultSection').classList.remove('visible');
+  document.getElementById('deployBtn').disabled = false;
+  dropZone.style.display = '';
+  document.getElementById('iconPreview').innerHTML = '';
+  document.getElementById('iconInput').value = '';
+}
+</script>
+</body>
+</html>
